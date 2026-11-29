@@ -29,22 +29,14 @@ namespace solar {
     void Lift::setTarget(double target) {
         std::lock_guard<pros::Mutex> lock(_mutex);
         _target = std::clamp(target, _settings.min_position, _settings.max_position);
-        _pid.reset();
-    }
-
-    void Lift::moveRelative(double delta) {
-        std::lock_guard<pros::Mutex> lock(_mutex);
-        _target = std::clamp(
-            _target.value_or(getPosition()) + delta,
-            _settings.min_position,
-            _settings.max_position
-        );
+        _settle_start = 0;
         _pid.reset();
     }
 
     void Lift::stop() {
         std::lock_guard<pros::Mutex> lock(_mutex);
         _target.reset();
+        _settle_start = 0;
         _pid.reset();
         _motors->brake();
     }
@@ -78,16 +70,29 @@ namespace solar {
             std::optional<double> target;
             double error = 0.0;
             double output = 0.0;
+            bool settled = false;
             {
                 std::lock_guard<pros::Mutex> lock(_mutex);
                 target = _target;
                 if (target) {
                     error = *target - getPosition();
-                    output = _pid.update(error);
+                    if (std::fabs(error) <= _settings.tolerance) {
+                        if (_settle_start == 0) {
+                            _settle_start = pros::millis();
+                        } else if (pros::millis() - _settle_start >= _settings.settle_time) {
+                            _target.reset();
+                            _pid.reset();
+                            _settle_start = 0;
+                            settled = true;
+                        }
+                    } else {
+                        _settle_start = 0;
+                        output = _pid.update(error);
+                    }
                 }
             }
 
-            if (target) {
+            if (target && !settled) {
                 if (std::fabs(error) <= _settings.tolerance) {
                     _motors->brake();
                 } else {

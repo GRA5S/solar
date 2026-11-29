@@ -1,28 +1,59 @@
 #include "solar/hardware/drivetrain.hpp"
 #include "pros/motor_group.hpp"
 #include "solar/auto/motion.hpp"
+#include "solar/util.hpp"
+#include <algorithm>
+#include <cassert>
 #include <optional>
 namespace solar {
     Drivetrain::Drivetrain(
         pros::MotorGroup* left_ports,
         pros::MotorGroup* right_ports,
-        double wheel_diameter
+        double wheel_diameter,
+        DrivetrainSettings settings
     ):
     _left_motors(left_ports),
     _right_motors(right_ports),
-    _wheel_diameter(wheel_diameter)
+    _wheel_diameter(wheel_diameter),
+    _settings(settings)
     {
-
+        
     };
+
+    void Drivetrain::setMaxSpeed(std::optional<double> maxSpeed) {
+        _settings.maxSpeed = maxSpeed;
+    }
+    void Drivetrain::setMinSpeed(std::optional<double> minSpeed) {
+        assert(!minSpeed || *minSpeed >= 0);
+        assert(!(minSpeed && _settings.maxSpeed) || *minSpeed <= *_settings.maxSpeed);
+        _settings.minSpeed = minSpeed;
+    }
+    void Drivetrain::setSlew(std::optional<double> slew) {
+        assert(!slew || *slew >= 0);
+        _settings.slew = slew;
+    }
+
     void Drivetrain::arcade(std::int32_t throttle, std::int32_t turn) const {
-		_left_motors->move(throttle + turn);
-		_right_motors->move(throttle - turn);
-	}
+		double left = throttle + turn;
+        double right = throttle - turn;
+        if (_settings.maxSpeed) {
+            left = std::clamp(left, -*_settings.maxSpeed, *_settings.maxSpeed);
+            right = std::clamp(right, -*_settings.maxSpeed, *_settings.maxSpeed);
+        }
+        if (_settings.slew) {
+            left = slew(left, _prev_left, *_settings.slew);
+            right = slew(right, _prev_right, *_settings.slew);
+        }
+        if (_settings.minSpeed) {
+            left = floorMagnitude(left, *_settings.minSpeed);
+            right = floorMagnitude(right, *_settings.minSpeed);
+        }
+        _prev_left = left;
+        _prev_right = right;
+        move_raw(static_cast<int>(left), static_cast<int>(right));
+    }
+
 	void Drivetrain::move_raw(int left, int right) const { // lowk kinda useless cuz the other ones dont even have drive curves atm so this is jsut the same thing as tank but ima implement uit ajnywhay for the future
-		_left_motors->move(left);
-        _right_motors->move(right);
-	}
-	void Drivetrain::tank(int left, int right) const {
 		_left_motors->move(left);
         _right_motors->move(right);
 	}

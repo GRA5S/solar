@@ -3,12 +3,14 @@
 #include "pros/rotation.hpp"
 #include "pros/rtos.hpp"
 #include "solar/auto/pid.hpp"
+#include <cstdint>
 #include <memory>
 #include <optional>
 namespace solar {
     struct LiftSettings {
         ControllerSettings controller;
         double tolerance = 2.0;
+        int settle_time = 200;
         double min_output = 1500.0;
         int max_voltage = 12000;
         double min_position = -200.0;
@@ -23,7 +25,6 @@ namespace solar {
             );
             void init();
             void setTarget(double target);
-            void moveRelative(double delta);
             void stop();
             double getPosition() const;
             std::optional<double> getTarget() const;
@@ -37,6 +38,7 @@ namespace solar {
             LiftSettings _settings;
             PID _pid;                           // references _settings.controller
             std::optional<double> _target = std::nullopt;
+            uint32_t _settle_start = 0;
             mutable pros::Mutex _mutex;
             std::unique_ptr<pros::Task> _lift_task;
     };

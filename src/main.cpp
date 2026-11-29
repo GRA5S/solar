@@ -8,6 +8,7 @@
 #include "solar/hardware/sensors.hpp"
 #include "solar/hardware/trackingwheel.hpp"
 #include "solar/util.hpp"
+#include <algorithm>
 #include <cstdio>
 
 const double DIST_FROM_GOAL = 7.5;
@@ -82,6 +83,7 @@ solar::Lift lift(
     &liftMotors,
     {
         .controller = solar::ControllerSettings{.kp = 4, .kd = 32},
+        .tolerance = 200,
         .min_position = 0,
         .max_position = 9000
     },
@@ -111,7 +113,7 @@ void goalReset(double goalx, double goaly) {
 }
 void driveIntoGoal(){
     chassis.waitUntilDone();
-    drivetrain.tank(90, 90);
+    drivetrain.move_raw(90, 90);
     double lastd = -1;
     while (true) {
         double d = sensors.v_tracking_wheel.getDistance();
@@ -125,7 +127,7 @@ void driveIntoGoal(){
     }
 }
 void autonomous() {
-    drivetrain.tank(90, 90);
+    drivetrain.move_raw(90, 90);
 	chassis.set_pose(-60, -34, 49);
     pros::delay(100);
 	driveIntoGoal(); goalReset(-47, -23.5);
@@ -152,10 +154,10 @@ void opcontrol() {
         while (true) {
 
             if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
-                lift.setTarget(lift.getTarget().value_or(9000) + 100.0);
+                lift.setTarget(lift.getTarget().value_or(lift.getPosition()) + 100.0);
             }
             if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
-                lift.setTarget(lift.getTarget().value_or(9000) - 100.0);
+                lift.setTarget(lift.getTarget().value_or(lift.getPosition()) - 100.0);
             }
 
             if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y)) {
