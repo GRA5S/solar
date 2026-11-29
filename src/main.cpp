@@ -2,9 +2,9 @@
 #include "pros/motors.h"
 #include "pros/rotation.hpp"
 #include "pros/rtos.hpp"
-#include "solar/auto/motion.hpp"
 #include "solar/chassis.hpp"
 #include "solar/hardware/drivetrain.hpp"
+#include "solar/hardware/lift.hpp"
 #include "solar/hardware/sensors.hpp"
 #include "solar/hardware/trackingwheel.hpp"
 #include "solar/util.hpp"
@@ -31,6 +31,8 @@ pros::Imu imu(14);
 // tracking wheels
 pros::Rotation horizontal_encoder(15);
 pros::Rotation vertical_encoder(6);
+pros::Rotation lift_encoder(5);
+
 
 solar::Drivetrain drivetrain(
 	&leftMotors,
@@ -76,9 +78,20 @@ solar::Chassis chassis(
 	angular_settings
 );
 
+solar::Lift lift(
+    &liftMotors,
+    {
+        .controller = solar::ControllerSettings{.kp = 4, .kd = 32},
+        .min_position = 0,
+        .max_position = 9000
+    },
+    &lift_encoder
+);
+
 void initialize() {
 	drivetrain.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
 	chassis.init();
+	lift.init();
     pros::Task loggingTask([&]() {
         // while (true) {
         //     printf("{\"pose\":{\"x\":%.2f,\"y\":%.2f,\"theta\":%.2f},\"t\":%u}\n",
@@ -133,43 +146,19 @@ void autonomous() {
 
 void opcontrol() {
 	chassis.cancelAllMotions();
-    liftMotors.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
-
 
     pros::Task mechanismTask([]() {
         int printCounter = 0;
-        double liftJogVoltage = 0;
-        const double liftJogSlewRate = 500;
-        const double liftJogKickVoltage = 5000; // initial jump so the lift doesn't crawl before ramping up
         while (true) {
 
-            double liftJogTarget = 0;
             if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
-                liftJogTarget = 6000;
-            } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
-                liftJogTarget = -12000;
+                lift.setTarget(lift.getTarget().value_or(9000) + 100.0);
+            }
+            if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
+                lift.setTarget(lift.getTarget().value_or(9000) - 100.0);
             }
 
-            static bool wasJogging = false;
-            bool isJogging = (liftJogTarget != 0);
-            if (isJogging) {
-                if (!wasJogging) {
-                    liftJogVoltage = std::clamp(liftJogTarget, -liftJogKickVoltage, liftJogKickVoltage);
-                }
-                if (liftJogVoltage < liftJogTarget) {
-                    liftJogVoltage = std::min(liftJogVoltage + liftJogSlewRate, liftJogTarget);
-                } else if (liftJogVoltage > liftJogTarget) {
-                    liftJogVoltage = std::max(liftJogVoltage - liftJogSlewRate, liftJogTarget);
-                }
-                liftMotors.move_voltage((int) liftJogVoltage);
-            } else if (wasJogging) {
-                liftMotors.brake();
-                liftJogVoltage = 0;
-            }
-            wasJogging = isJogging;
-
-
-if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y)) {
+            if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y)) {
                 rsalute.set_value(true);
             } else {
                 rsalute.set_value(false);

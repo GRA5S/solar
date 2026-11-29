@@ -1,1 +1,111 @@
-// TODO
+#include "lift.hpp"
+#include "pros/rotation.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <mutex>
+#include <vector>
+
+namespace solar {
+    Lift::Lift(
+        pros::MotorGroup* motors,
+        LiftSettings settings,
+        pros::Rotation* encoder
+    ):
+        _motors(motors),
+        _settings(settings),
+        _pid(_settings.controller),
+        _encoder(encoder)
+    { }
+
+    void Lift::init() {
+        _motors->set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
+        _motors->tare_position_all();
+        if (!_lift_task) {
+            _lift_task = std::make_unique<pros::Task>([this] { _taskLoop(); });
+        }
+    }
+
+    void Lift::setTarget(double target) {
+        std::lock_guard<pros::Mutex> lock(_mutex);
+        _target = std::clamp(target, _settings.min_position, _settings.max_position);
+        _pid.reset();
+    }
+
+    void Lift::moveRelative(double delta) {
+        std::lock_guard<pros::Mutex> lock(_mutex);
+        _target = std::clamp(
+            _target.value_or(getPosition()) + delta,
+            _settings.min_position,
+            _settings.max_position
+        );
+        _pid.reset();
+    }
+
+    void Lift::stop() {
+        std::lock_guard<pros::Mutex> lock(_mutex);
+        _target.reset();
+        _pid.reset();
+        _motors->brake();
+    }
+
+    double Lift::getPosition() const {
+        return _encoder->get_position();
+    }
+
+    std::optional<double> Lift::getTarget() const {
+        std::lock_guard<pros::Mutex> lock(_mutex);
+        return _target;
+    }
+
+    bool Lift::atTarget() const {
+        std::lock_guard<pros::Mutex> lock(_mutex);
+        if (!_target) return true;
+        return std::fabs(getPosition() - *_target) <= _settings.tolerance;
+    }
+
+    bool Lift::waitUntilDone(int timeout) {
+        const uint32_t start = pros::millis();
+        while (!atTarget()) {
+            if (timeout > 0 && pros::millis() - start >= timeout) return false;
+            pros::delay(10);
+        }
+        return true;
+    }
+
+    void Lift::_taskLoop() {
+        while (true) {
+            std::optional<double> target;
+            double error = 0.0;
+            double output = 0.0;
+            {
+                std::lock_guard<pros::Mutex> lock(_mutex);
+                target = _target;
+                if (target) {
+                    error = *target - getPosition();
+                    output = _pid.update(error);
+                }
+            }
+
+            if (target) {
+                if (std::fabs(error) <= _settings.tolerance) {
+                    _motors->brake();
+                } else {
+                    double voltage = std::clamp(
+                        output,
+                        -(double) _settings.max_voltage,
+                        (double) _settings.max_voltage
+                    );
+                    if (std::fabs(voltage) < _settings.min_output) {
+                        voltage = std::copysign(_settings.min_output, error);
+                    }
+                    _motors->move_voltage(static_cast<int>(voltage));
+                }
+            } else {
+                _motors->brake();
+            }
+
+            pros::delay(10);
+        }
+    }
+}
