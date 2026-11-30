@@ -1,14 +1,15 @@
 #include "main.h"
+#include "pros/distance.hpp"
 #include "pros/motors.h"
 #include "pros/rotation.hpp"
 #include "pros/rtos.hpp"
 #include "solar/chassis.hpp"
 #include "solar/hardware/drivetrain.hpp"
-#include "solar/hardware/lift.hpp"
 #include "solar/hardware/sensors.hpp"
 #include "solar/hardware/trackingwheel.hpp"
 #include "solar/util.hpp"
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 
 const double DIST_FROM_GOAL = 7.5;
@@ -19,6 +20,8 @@ pros::MotorGroup rightMotors({7, 10, -8}, pros::MotorGearset::blue);
 pros::MotorGroup leftMotors({-4, 3, -2}, pros::MotorGearset::blue);
 pros::MotorGroup sidetoggle({-5}, pros::MotorGearset::green);
 pros::MotorGroup claw({-16}, pros::MotorGearset::green);
+pros::Distance claw_distance(21);
+std::atomic<bool> auto_claw{false};
 pros::MotorGroup btoggle({13}, pros::MotorGearset::green);
 
 pros::MotorGroup liftMotors({9, -1}, pros::MotorGearset::green); // lift motor group - ports 4, 2 (reversed)
@@ -79,21 +82,44 @@ solar::Chassis chassis(
 	angular_settings
 );
 
-solar::Lift lift(
-    &liftMotors,
-    {
-        .controller = solar::ControllerSettings{.kp = 4, .kd = 32},
-        .tolerance = 200,
-        .min_position = 0,
-        .max_position = 9000
-    },
-    &lift_encoder
-);
+// solar::Lift lift(
+//     &liftMotors,
+//     {
+//         .controller = solar::ControllerSettings{.kp = 4, .kd = 32},
+//         .tolerance = 200,
+//         .min_position = 0,
+//         .max_position = 9000
+//     },
+//     &lift_encoder
+// );
+
+void autoClawTask() {
+    while (true) {
+        while (!auto_claw) pros::delay(20);
+        bool aborted = false;
+
+        claw.move_voltage(-6000);
+        pros::delay(200);
+        claw.move_voltage(-1000);
+
+        while (true) {
+            if (!auto_claw) aborted = true;
+            if (claw_distance.get_distance() < 100 || aborted) break;
+            pros::delay(10);
+        }
+
+        claw.move_voltage(12000);
+        pros::delay(200);
+        claw.brake();
+        claw.move_voltage(0);
+        if (!aborted) auto_claw = false; // normal finish -> dormant
+    }
+}
 
 void initialize() {
 	drivetrain.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
 	chassis.init();
-	lift.init();
+	// lift.init();
     pros::Task loggingTask([&]() {
         // while (true) {
         //     printf("{\"pose\":{\"x\":%.2f,\"y\":%.2f,\"theta\":%.2f},\"t\":%u}\n",
@@ -149,15 +175,17 @@ void autonomous() {
 void opcontrol() {
 	chassis.cancelAllMotions();
 
+    pros::Task clawTask(autoClawTask);
+
     pros::Task mechanismTask([]() {
         int printCounter = 0;
         while (true) {
-
             if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
-                lift.setTarget(lift.getTarget().value_or(lift.getPosition()) + 100.0);
-            }
-            if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
-                lift.setTarget(lift.getTarget().value_or(lift.getPosition()) - 100.0);
+                liftMotors.move_voltage(120000);
+            } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
+                liftMotors.move_voltage(-12000);
+            } else {
+                liftMotors.move_voltage(0);
             }
 
             if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_Y)) {
@@ -179,14 +207,22 @@ void opcontrol() {
                 btoggle.move_voltage(0);
             }
 
-            if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
-                claw.move_voltage(12000);
-            } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2)) {
-                claw.move_voltage(-10000);
+            if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) {
+                auto_claw = true;
+            } else if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) {
+                auto_claw = false;
             }
-            else {
-                claw.brake();
-                claw.move_voltage(0);
+
+            if (!auto_claw) {
+                if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
+                    claw.move_voltage(12000);
+                } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2)) {
+                    claw.move_voltage(-10000);
+                }
+                else {
+                    claw.brake();
+                    claw.move_voltage(0);
+                }
             }
 
             if (printCounter % 50 == 0) {
