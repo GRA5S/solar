@@ -10,12 +10,16 @@ namespace solar {
         pros::MotorGroup* left_ports,
         pros::MotorGroup* right_ports,
         double wheel_diameter,
-        DrivetrainSettings settings
+        DrivetrainSettings settings,
+        std::optional<DriveCurve> throttle_curve,
+        std::optional<DriveCurve> steer_curve
     ):
     _left_motors(left_ports),
     _right_motors(right_ports),
     _wheel_diameter(wheel_diameter),
-    _settings(settings)
+    _settings(settings),
+    _throttle_curve(throttle_curve),
+    _steer_curve(steer_curve)
     {
         
     };
@@ -34,8 +38,16 @@ namespace solar {
     }
 
     void Drivetrain::arcade(std::int32_t throttle, std::int32_t turn) const {
-		double left = throttle + turn;
-        double right = throttle - turn;
+        double curved_throttle = throttle;
+		double curved_turn = turn;
+        if (_throttle_curve.has_value()) {
+            curved_throttle = _throttle_curve.value().curve(throttle);
+        }
+        if (_steer_curve.has_value()) {
+            curved_turn = _steer_curve.value().curve(turn);
+        }
+        double left = curved_throttle + curved_turn;
+        double right = curved_throttle - curved_turn;
         if (_settings.maxSpeed) {
             left = std::clamp(left, -*_settings.maxSpeed, *_settings.maxSpeed);
             right = std::clamp(right, -*_settings.maxSpeed, *_settings.maxSpeed);

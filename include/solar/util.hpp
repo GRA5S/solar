@@ -1,10 +1,8 @@
 #pragma once
-#include <variant>
 #include <vector>
 #include <cmath>
 #include <numbers>
 #include "solar/auto/motion.hpp"
-#include "solar/chassis.hpp"
 
 namespace solar {
     inline double average(const std::vector<double>& values) {

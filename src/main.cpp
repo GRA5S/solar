@@ -37,11 +37,17 @@ pros::Rotation horizontal_encoder(15);
 pros::Rotation vertical_encoder(6);
 pros::Rotation lift_encoder(5);
 
-
+solar::DriveCurve throttle_curve(
+    3,
+    10,
+    1.019
+);
 solar::Drivetrain drivetrain(
 	&leftMotors,
 	&rightMotors,
-	2.75
+	2.75,
+    {},
+    throttle_curve
 );
 
 solar::Sensors sensors(
