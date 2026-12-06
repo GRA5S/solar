@@ -1,4 +1,5 @@
 #include "lift.hpp"
+#include "pros/motors.h"
 #include "pros/rotation.hpp"
 #include <algorithm>
 #include <cmath>
@@ -20,7 +21,7 @@ namespace solar {
 
     void Lift::init() {
         _motors->set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
-        _motors->tare_position_all();
+        _encoder->set_reversed(true);
         if (!_lift_task) {
             _lift_task = std::make_unique<pros::Task>([this] { _taskLoop(); });
         }
@@ -28,6 +29,7 @@ namespace solar {
 
     void Lift::setTarget(double target) {
         std::lock_guard<pros::Mutex> lock(_mutex);
+        target = -target;
         _target = std::clamp(target, _settings.min_position, _settings.max_position);
         _settle_start = 0;
         _pid.reset();

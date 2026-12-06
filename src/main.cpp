@@ -5,6 +5,7 @@
 #include "pros/rtos.hpp"
 #include "solar/chassis.hpp"
 #include "solar/hardware/drivetrain.hpp"
+#include "solar/hardware/lift.hpp"
 #include "solar/hardware/sensors.hpp"
 #include "solar/hardware/trackingwheel.hpp"
 #include "solar/util.hpp"
@@ -12,13 +13,12 @@
 #include <atomic>
 #include <cstdio>
 
-const double DIST_FROM_GOAL = 7.5;
+const double DIST_FROM_GOAL = 7.0;
 
 pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
 pros::MotorGroup rightMotors({7, 10, -8}, pros::MotorGearset::blue);
 pros::MotorGroup leftMotors({-4, 3, -2}, pros::MotorGearset::blue);
-pros::MotorGroup sidetoggle({-5}, pros::MotorGearset::green);
 pros::MotorGroup claw({-16}, pros::MotorGearset::green);
 pros::Distance claw_distance(21);
 std::atomic<bool> auto_claw{false};
@@ -88,16 +88,16 @@ solar::Chassis chassis(
 	angular_settings
 );
 
-// solar::Lift lift(
-//     &liftMotors,
-//     {
-//         .controller = solar::ControllerSettings{.kp = 4, .kd = 32},
-//         .tolerance = 200,
-//         .min_position = 0,
-//         .max_position = 9000
-//     },
-//     &lift_encoder
-// );
+solar::Lift lift(
+    &liftMotors,
+    {
+        .controller = solar::ControllerSettings{.kp = 4, .kd = 0},
+        .tolerance = 200,
+        .min_position = -9000,
+        .max_position = 0
+    },
+    &lift_encoder
+);
 
 void autoClawTask() {
     while (true) {
@@ -124,12 +124,15 @@ void autoClawTask() {
 
 void initialize() {
 	drivetrain.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
+    
 	chassis.init();
-	// lift.init();
+	lift.init();
     pros::Task loggingTask([&]() {
         // while (true) {
-        //     printf("{\"pose\":{\"x\":%.2f,\"y\":%.2f,\"theta\":%.2f},\"t\":%u}\n",
-        //            chassis.get_pose().x, chassis.get_pose().y, chassis.get_pose().theta, pros::millis());
+        //     // printf("{\"pose\":{\"x\":%.2f,\"y\":%.2f,\"theta\":%.2f},\"t\":%u}\n",
+        //     //        chassis.get_pose().x, chassis.get_pose().y, chassis.get_pose().theta, pros::millis());
+        //     printf("{\"x\":%.2f,\"t\":%u}\n",
+        //     lift.getPosition(), pros::millis());
         //     pros::delay(100);
         // }
     });
@@ -161,9 +164,15 @@ void driveIntoGoal(){
 void autonomous() {
     drivetrain.move_raw(90, 90);
 	chassis.set_pose(-60, -34, 49);
-    pros::delay(100);
-	driveIntoGoal(); goalReset(-47, -23.5);
+    lift.setTarget(1500);
+    pros::delay(500);
+    lift.setTarget(1);
+    claw.move_voltage(-12000);
+	// driveIntoGoal(); 
+    goalReset(-47, -23.5);
+    // lift.setTarget(1000);
 	chassis.moveToPoint(-56, -41, 1000, {.minSpeed = 32, .earlyExitRange = 1, .motionChaining = true, .forwards = false});
+    auto_claw = true;
 	chassis.turnToPoint(-47, -47, 700, {.minSpeed = 32});
 	chassis.moveToPoint(-47, -47, 1000, {.goal_offset = DIST_FROM_GOAL});
 	chassis.turnToPoint(-47, -23.5, 1000, {.minSpeed = 32, .earlyExitRange = 5, .motionChaining = true});
@@ -189,7 +198,7 @@ void opcontrol() {
             if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
                 liftMotors.move_voltage(120000);
             } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
-                liftMotors.move_voltage(-12000);
+                liftMotors.move_voltage(-6000);
             } else {
                 liftMotors.move_voltage(0);
             }
