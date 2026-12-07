@@ -93,8 +93,10 @@ namespace solar {
                     }
                 }
             }
-
-            if (target && !settled) {
+            if (target.has_value() && target.value() == 0.0){
+                _motors->move_voltage(12000);
+            }
+            else if (target && !settled) {
                 if (std::fabs(error) <= _settings.tolerance) {
                     _motors->brake();
                 } else {
@@ -109,7 +111,7 @@ namespace solar {
                     _motors->move_voltage(static_cast<int>(voltage));
                 }
             } else {
-                _motors->brake();
+                // _motors->brake();
             }
 
             pros::delay(10);

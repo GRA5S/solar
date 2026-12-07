@@ -92,9 +92,13 @@ solar::Lift lift(
     &liftMotors,
     {
         .controller = solar::ControllerSettings{.kp = 4, .kd = 0},
-        .tolerance = 200,
+        .tolerance = 1000,
+        .settle_time = 1000,
+        .min_output = 3000,
         .min_position = -9000,
-        .max_position = 0
+        .max_position = 0,
+        
+        
     },
     &lift_encoder
 );
@@ -104,9 +108,7 @@ void autoClawTask() {
         while (!auto_claw) pros::delay(20);
         bool aborted = false;
 
-        claw.move_voltage(-6000);
-        pros::delay(200);
-        claw.move_voltage(-1000);
+        claw.move_voltage(-12000);
 
         while (true) {
             if (!auto_claw) aborted = true;
@@ -124,10 +126,10 @@ void autoClawTask() {
 
 void initialize() {
 	drivetrain.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
-    
+    pros::Task clawTask(autoClawTask);
 	chassis.init();
 	lift.init();
-    pros::Task loggingTask([&]() {
+    // pros::Task loggingTask([&]() {
         // while (true) {
         //     // printf("{\"pose\":{\"x\":%.2f,\"y\":%.2f,\"theta\":%.2f},\"t\":%u}\n",
         //     //        chassis.get_pose().x, chassis.get_pose().y, chassis.get_pose().theta, pros::millis());
@@ -135,7 +137,7 @@ void initialize() {
         //     lift.getPosition(), pros::millis());
         //     pros::delay(100);
         // }
-    });
+    // });
 }
 void goalReset(double goalx, double goaly) {
     chassis.waitUntilDone();
@@ -167,6 +169,8 @@ void autonomous() {
 	chassis.set_pose(-60, -34, 49);
     lift.setTarget(1500);
     pros::delay(500);
+    lift.setTarget(500);
+    pros::delay(500);
     lift.setTarget(1);
     claw.move_voltage(-12000);
 	// driveIntoGoal(); 
@@ -176,9 +180,13 @@ void autonomous() {
     auto_claw = true;
 	chassis.turnToPoint(-47, -47, 700, {.minSpeed = 32});
 	chassis.moveToPoint(-47, -47, 1000, {.goal_offset = DIST_FROM_GOAL});
+    chassis.waitUntilDone(); auto_claw = false; lift.setTarget(3000);
 	chassis.turnToPoint(-47, -23.5, 1000, {.minSpeed = 32, .earlyExitRange = 5, .motionChaining = true});
 	chassis.moveToPoint(-47, -23.5, 1000, {.minSpeed = 70, .earlyExitRange = 1, .motionChaining = true, .goal_offset = DIST_FROM_GOAL});
 	driveIntoGoal(); goalReset(-47, -23.5);
+    pros::delay(1000);
+    lift.setTarget(0);
+    claw.move_voltage(-12000);
 	chassis.moveToPoint(-47, -47, 1000, {.forwards = false});
 	chassis.turnToPoint(-23.5, -23.5, 1000);
 	chassis.moveToPoint(-23.5, -23.5, 1000, {.goal_offset = DIST_FROM_GOAL});
@@ -186,20 +194,35 @@ void autonomous() {
 	chassis.moveToPoint(-47, 23.5, 1000, {.minSpeed = 70, .earlyExitRange = 1, .motionChaining = true, .goal_offset = DIST_FROM_GOAL});
 	driveIntoGoal(); goalReset(-47, 23.5);
     
+    // lift.setTarget(1000);
+    // pros::delay(1000);lift.setTarget(2000);
+    // pros::delay(1000);lift.setTarget(3000);
+    // pros::delay(1000);lift.setTarget(4000);
+    // pros::delay(1000);lift.setTarget(5000);
+    // pros::delay(1000);lift.setTarget(6000);
+    // pros::delay(1000);lift.setTarget(7000);
+    // pros::delay(1000);lift.setTarget(8000);
+    // pros::delay(1000);lift.setTarget(9000);
+    // pros::delay(1000);lift.setTarget(10000);
+    // pros::delay(1000);lift.setTarget(0);
+    // pros::delay(1000);
+    
+    // while (true) {
+    //     pros::delay(100);printf("pos: %.2f, target: %.2f", lift.getPosition(), lift.getTarget().value_or(0.00));
+    // }    
 }
 
 void opcontrol() {
+    lift.stop();
 	chassis.cancelAllMotions();
-
-    pros::Task clawTask(autoClawTask);
 
     pros::Task mechanismTask([]() {
         int printCounter = 0;
         while (true) {
             if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
-                liftMotors.move_voltage(120000);
+                liftMotors.move_voltage(12000);
             } else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
-                liftMotors.move_voltage(-6000);
+                liftMotors.move_voltage(-12000);
             } else {
                 liftMotors.move_voltage(0);
             }
