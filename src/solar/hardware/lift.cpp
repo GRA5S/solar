@@ -27,10 +27,13 @@ namespace solar {
         }
     }
 
-    void Lift::setTarget(double target) {
+    void Lift::setTarget(double target, int max_voltage) {
         std::lock_guard<pros::Mutex> lock(_mutex);
         target = -target;
         _target = std::clamp(target, _settings.min_position, _settings.max_position);
+        // max_voltage < 0 means "use the default from LiftSettings"
+        _max_voltage = (max_voltage < 0) ? _settings.max_voltage
+                                         : std::min(max_voltage, 12000);
         _settle_start = 0;
         _pid.reset();
     }
@@ -73,9 +76,11 @@ namespace solar {
             double error = 0.0;
             double output = 0.0;
             bool settled = false;
+            int max_voltage = 12000;
             {
                 std::lock_guard<pros::Mutex> lock(_mutex);
                 target = _target;
+                max_voltage = _max_voltage;
                 if (target) {
                     error = *target - getPosition();
                     if (std::fabs(error) <= _settings.tolerance) {
@@ -100,8 +105,8 @@ namespace solar {
                 } else {
                     double voltage = std::clamp(
                         output,
-                        -(double) _settings.max_voltage,
-                        (double) _settings.max_voltage
+                        -(double) max_voltage,
+                        (double) max_voltage
                     );
                     if (std::fabs(voltage) < _settings.min_output) {
                         voltage = std::copysign(_settings.min_output, error);

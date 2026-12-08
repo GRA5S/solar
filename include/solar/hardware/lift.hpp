@@ -24,7 +24,7 @@ namespace solar {
                 pros::Rotation* encoder
             );
             void init();
-            void setTarget(double target);
+            void setTarget(double target, int max_voltage = -1);
             void stop();
             double getPosition() const;
             std::optional<double> getTarget() const;
@@ -38,6 +38,7 @@ namespace solar {
             LiftSettings _settings;
             PID _pid;                           // references _settings.controller
             std::optional<double> _target = std::nullopt;
+            int _max_voltage = 12000;           // per-target voltage cap
             uint32_t _settle_start = 0;
             mutable pros::Mutex _mutex;
             std::unique_ptr<pros::Task> _lift_task;
