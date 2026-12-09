@@ -221,12 +221,11 @@ void autonomous() {
     auto_claw = true;
 	chassis.moveToPoint(-23.5, -23.5, 1000, {.goal_offset = DIST_FROM_GOAL});
     chassis.waitUntilDone();
-    pros::delay(50);
-    lift.setTarget(5000);
 
     // move to goal and score pin 3
 
-	chassis.moveToPoint(-47, 23.5, 1000, {.minSpeed = 70, .earlyExitRange = 1, .motionChaining = true, .goal_offset = DIST_FROM_GOAL});
+	chassis.moveToPoint(-47, 23.5, 1000, {.earlyExitRange = 1, .motionChaining = true, .goal_offset = DIST_FROM_GOAL});
+    pros::delay(500);lift.setTarget(5000);
     chassis.waitUntilDone();
     driveIntoGoal(); goalReset(-47, 23.5);
     score();
