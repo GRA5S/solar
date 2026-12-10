@@ -178,53 +178,59 @@ void autonomous() {
 
     // move and score preload
 
-    lift.setTarget(700);
+    lift.setTarget(825);
 	chassis.set_pose(-60, -34, 49);
     drivetrain.move_raw(50, 50);
     pros::delay(50);
-    driveIntoGoal(30);
-    lift.stop();
-    liftMotors.move_voltage(3000);
-    pros::delay(200);
-    claw.move_voltage(-12000);
-    pros::delay(100);
+    driveIntoGoal(40);
+    lift.setTarget(170);
+    pros::delay(140);
+    claw.move_voltage(-5000);
+    pros::delay(150);
 	// driveIntoGoal(); 
     goalReset(-47, -23.5);
-    pros::delay(100);
     drivetrain.move_raw(-50, -50);
     // lift.setTarget(1000);
 
     // //backup and grab pin 2
 
-	chassis.moveToPoint(-54, -34, 800, {.minSpeed = 70, .earlyExitRange = 1, .motionChaining = true, .forwards = false});
+	chassis.moveToPoint(-54, -34, 500, {.minSpeed = 70, .earlyExitRange = 1, .motionChaining = true, .forwards = false}); // timeout was originally 850
+     lift.setTarget(0);
+	chassis.turnToPoint(-45, -47, 600, {.minSpeed = 40, .earlyExitRange = 5, .motionChaining = true});
+	 claw.move_voltage(-12000);  //opening claw before pin approach
+    pros::delay(380);
+    chassis.moveToPoint(-44, -47, 500, {.goal_offset = DIST_FROM_GOAL}); 
+    pros::delay(350);
+    claw.move_voltage(12000);
+    pros::delay(200);
+    chassis.waitUntilDone(); drivetrain.move_raw(50, 50); pros::delay(100);
+	chassis.turnToPoint(-47, -23.5, 400, {.minSpeed = 60, .earlyExitRange = 5, .motionChaining = true}); //timout originally 1000
     chassis.waitUntilDone();
-    // auto_claw = true;
-    auto_claw = true;
-	chassis.turnToPoint(-47, -47, 800, {.minSpeed = 60, .earlyExitRange = 5, .motionChaining = true});
-	chassis.moveToPoint(-47, -47, 1000, {.goal_offset = DIST_FROM_GOAL}); chassis.waitUntilDone(); drivetrain.move_raw(50, 50); pros::delay(200);
-	chassis.turnToPoint(-47, -23.5, 1000, {.minSpeed = 60, .earlyExitRange = 5, .motionChaining = true});
-    chassis.waitUntilDone();
-    lift.setTarget(2800);
+    lift.setTarget(2100);
 
     // move to goal and score pin 2
 
-    chassis.moveToPoint(-47, -23.5, 700, {.minSpeed = 80, .earlyExitRange = 1, .motionChaining = true, .goal_offset = DIST_FROM_GOAL});
+    chassis.moveToPoint(-44.4, -23.2, 500, {.minSpeed = 80, .earlyExitRange = 1, .motionChaining = true, .goal_offset = DIST_FROM_GOAL});
 	
     chassis.waitUntilDone();driveIntoGoal(40); goalReset(-47, -23.5);
     score();
 
     // back up and grab pin 3
 
-	chassis.moveToPoint(-44, -44, 900, {.forwards = false});
-	chassis.turnToPoint(-23.5, -23.5, 600);
+	chassis.moveToPoint(-44, -44, 400, {.forwards = false});
+    claw.move_voltage(-12000);  // opening claw before approach pin 3
+    pros::delay(200);
+	chassis.turnToPoint(-23.5, -23.5, 300);
     chassis.waitUntilDone();
-    auto_claw = true;
-	chassis.moveToPoint(-23.5, -23.5, 1000, {.goal_offset = DIST_FROM_GOAL});
+	chassis.moveToPoint(-24.5, -22.7, 700, {.goal_offset = DIST_FROM_GOAL});
+    pros::delay(700);
+    claw.move_voltage(12000);
+    pros::delay(200);
     chassis.waitUntilDone();
 
     // move to goal and score pin 3
-
-	chassis.moveToPoint(-47, 23.5, 1000, {.earlyExitRange = 1, .motionChaining = true, .goal_offset = DIST_FROM_GOAL});
+    chassis.turnToPoint(-47, 23.5, 525);
+	chassis.moveToPoint(-47, 23.5, 1200, {.earlyExitRange = 1, .motionChaining = true, .goal_offset = DIST_FROM_GOAL});
     pros::delay(500);lift.setTarget(3000);
     chassis.waitUntilDone();
     driveIntoGoal(); goalReset(-47, 23.5);
@@ -232,14 +238,30 @@ void autonomous() {
 
     // toggle
 
-    chassis.moveToPoint(-47, 0, 1000, {.forwards = false});
+    chassis.moveToPoint(-47, 0, 400, {.forwards = false}); //timeout was originall 600
     chassis.waitUntilDone(); claw.brake(); lift.setTarget(1);
     rsalute.extend();
-    chassis.turnToPoint(-64, 0, 1000); chassis.moveToPoint(-64, 0, 1000);
+    chassis.turnToPoint(70, 0, 400); // timeout was originally 1000
+    chassis.moveToPoint(-66, 0, 800, {.forwards = false});
     chassis.waitUntilDone();
-    rsalute.retract();
+    lift.setTarget(0);
+    btoggle.move_voltage(-12000);
+    claw.move_voltage(-12000); //opening claw for mid pin
     pros::delay(500);
-    chassis.moveToPoint(-47, 0, 1000, {.forwards = false});
+    
+    // middle pin grab
+    chassis.turnToPoint(-22.5, 0, 400);
+    chassis.moveToPoint(-22.5, 0, 800, {.goal_offset = DIST_FROM_GOAL});
+    pros::delay(500);
+    claw.move_voltage(12000); 
+    pros::delay(500);
+    chassis.waitUntilDone(); 
+    lift.setTarget(5300);
+    chassis.moveToPoint(5, 0, 800, {.goal_offset = DIST_FROM_GOAL});
+    lift.setTarget(1500);
+    chassis.waitUntilDone(); 
+    claw.move_voltage(-12000);
+    pros::delay(300);
 }
 
 void opcontrol() {
