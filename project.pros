@@ -1,7 +1,7 @@
 {
   "py/object": "pros.conductor.project.Project",
   "py/state": {
-    "project_name": "libsolar",
+    "project_name": "sawp",
     "target": "v5",
     "templates": {
       "kernel": {
@@ -83,8 +83,8 @@
     },
     "upload_options": {
       "description": "solar",
-      "slot": 3,
-      "icon": "X"
+      "slot": 1,
+      "icon": "pros"
     },
     "use_early_access": false
   }
