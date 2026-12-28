@@ -8,3 +8,7 @@
 Solar is a (very WIP) library written in c++ that implements PID, odometry and motion control algorithms for differential drive based robots.
 
 Currently it uses PROS for the hardware api, but the math and everything is hardware agnostic and bringing your own hardware api should be relatively simple.
+
+also the docs are lowkey 100% ai slop, im going to rewrite them once the project is done and i actually intend for people to use this lol
+
+also i really wouldnt reccomend trying to use this atm... its so unfinished
